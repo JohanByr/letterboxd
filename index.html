@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Johan's Cinema — Films vus & Roulette</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #14181c;
+      --surface: #1f262e;
+      --surface-hover: #28303a;
+      --border: #2c3440;
+      --text: #ffffff;
+      --text-muted: #9ab;
+      --green: #00e054;
+      --green-dark: #00b844;
+      --orange: #ff8000;
+      --blue: #40bcf4;
+      --danger: #ff4d4d;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 64px; overflow-x: hidden; }
+
+    /* HEADER */
+    header {
+      background: #0d1013;
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .dots { display: flex; gap: 4px; }
+    .dot { width: 11px; height: 11px; border-radius: 50%; }
+    .dot.orange { background: var(--orange); }
+    .dot.green { background: var(--green); }
+    .dot.blue { background: var(--blue); }
+    .brand h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.5px; }
+    .brand a { color: var(--text-muted); font-size: 0.8rem; text-decoration: none; }
+    .brand a:hover { color: var(--blue); }
+
+    nav { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+      transition: 0.2s;
+      white-space: nowrap;
+    }
+    .nav-btn:hover { color: var(--text); background: var(--surface); }
+    .nav-btn.active { background: var(--surface); color: var(--green); border-color: var(--border); }
+
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 16px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    .btn {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: var(--surface-hover); }
+    .btn-green { background: var(--green); color: #000; border: none; font-weight: 700; }
+    .btn-green:hover { background: var(--green-dark); }
+    .btn-blue { background: var(--blue); color: #000; border: none; font-weight: 700; }
+    .btn-danger { background: rgba(255,77,77,0.15); color: var(--danger); border-color: rgba(255,77,77,0.3); }
+
+    input, select, textarea {
+      background: #101418;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .top4-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .toolbar input { flex: 1; min-width: 180px; }
+
+    .movie-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 16px;
+    }
+    .movie-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      transition: transform 0.2s, border-color 0.2s;
+      cursor: pointer;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .movie-card:hover { transform: translateY(-3px); border-color: var(--green); }
+    .poster-wrap {
+      aspect-ratio: 2/3;
+      background: #0d1013;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .poster-wrap img { width: 100%; height: 100%; object-fit: cover; }
+    .poster-placeholder {
+      padding: 10px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+    }
+    .badge-top4 {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: var(--orange);
+      color: #000;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .badge-tmdb {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(0,0,0,0.82);
+      color: var(--blue);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .card-info { padding: 9px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .card-title { font-size: 0.88rem; font-weight: 700; margin-bottom: 4px; line-height: 1.25; }
+    .card-meta { font-size: 0.75rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+    .stars { color: var(--green); letter-spacing: 0.5px; }
+
+    /* ROULETTE */
+    .roulette-layout {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    @media (max-width: 900px) { .roulette-layout { grid-template-columns: 1fr; } }
+
+    .wheel-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+    }
+    .wheel-filters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 16px; }
+    .filter-chip {
+      background: #101418;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .filter-chip.active { background: var(--blue); color: #000; font-weight: 700; border-color: var(--blue); }
+
+    .canvas-container { position: relative; width: 100%; max-width: 420px; margin: 0 auto 18px; }
+    #wheelCanvas { width: 100%; height: auto; display: block; cursor: pointer; }
+    .pointer {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0; height: 0;
+      border-left: 13px solid transparent;
+      border-right: 13px solid transparent;
+      border-top: 24px solid var(--orange);
+      z-index: 10;
+    }
+    .winner-banner {
+      margin-top: 16px;
+      padding: 14px;
+      background: #101418;
+      border: 1px solid var(--green);
+      border-radius: 8px;
+      display: none;
+    }
+    .wheel-list {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      max-height: 580px;
+      overflow-y: auto;
+    }
+    .wheel-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    /* SWIPE */
+    .swipe-box {
+      max-width: 420px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+    }
+    .swipe-card {
+      background: #101418;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin: 14px 0;
+    }
+    .swipe-card img { width: 170px; height: 255px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; }
+    .swipe-actions { display: flex; justify-content: center; gap: 14px; margin-top: 14px; }
+
+    /* MODAL */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      position: relative;
+    }
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.6rem;
+      cursor: pointer;
+    }
+    .modal-grid { display: grid; grid-template-columns: 190px 1fr; gap: 18px; }
+    .modal-poster { width: 100%; border-radius: 8px; }
+    .provider-pill {
+      display: inline-block;
+      background: #101418;
+      border: 1px solid var(--blue);
+      color: var(--blue);
+      padding: 4px 10px;
+      border-radius: 16px;
+      font-size: 0.78rem;
+      margin: 4px 4px 0 0;
+    }
+    .trailer-frame { width: 100%; aspect-ratio: 16/9; border: none; border-radius: 8px; margin-top: 14px; }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .panel h3 { margin-bottom: 10px; font-size: 1.02rem; color: var(--blue); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); padding: 16px; border-radius: 10px; text-align: center; }
+    .stat-num { font-size: 1.8rem; font-weight: 800; color: var(--green); }
+
+    /* OPTIMISATION MOBILE */
+    @media (max-width: 640px) {
+      header { padding: 10px 12px; }
+      nav {
+        width: 100%;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .nav-btn { padding: 7px 10px; font-size: 0.8rem; }
+      .container { padding: 0 12px; margin: 14px auto; }
+      .top4-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .movie-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .card-info { padding: 8px; }
+      .card-title { font-size: 0.82rem; }
+      .modal-grid { grid-template-columns: 1fr; }
+      .modal-poster { max-width: 180px; margin: 0 auto; display: block; }
+      .btn { width: 100%; justify-content: center; }
+      .toolbar .btn { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="dots">
+      <span class="dot orange"></span>
+      <span class="dot green"></span>
+      <span class="dot blue"></span>
+    </div>
+    <div>
+      <h1>Johan's Cinema</h1>
+      <a href="https://letterboxd.com/Johan_byr/" target="_blank">@Johan_byr ↗</a>
+    </div>
+  </div>
+  <nav>
+    <button class="nav-btn active" data-tab="watched" onclick="switchTab('watched', this)">✅ Films vus (<span id="countWatched">0</span>)</button>
+    <button class="nav-btn" data-tab="watchlist" onclick="switchTab('watchlist', this)">🎞️ Watchlist (<span id="countWatchlist">0</span>)</button>
+    <button class="nav-btn" data-tab="roulette" onclick="switchTab('roulette', this)">🎡 Roulette</button>
+    <button class="nav-btn" data-tab="swipe" onclick="switchTab('swipe', this)">🔥 Soirée à 2</button>
+    <button class="nav-btn" data-tab="stats" onclick="switchTab('stats', this)">📊 Stats</button>
+    <button class="nav-btn" data-tab="config" onclick="switchTab('config', this)">⚙️ Config</button>
+  </nav>
+</header>
+
+<div class="container">
+
+  <!-- PAGE D'ACCUEIL : TOUS LES FILMS VUS -->
+  <div id="tab-watched" class="tab-content active">
+    <div class="section-title">
+      <span>⭐ Mon Top 4 Favoris</span>
+      <span style="font-size:0.75rem;">Clique sur un film pour gérer le Top 4, notes et critiques</span>
+    </div>
+    <div class="top4-grid" id="top4Grid"></div>
+
+    <div class="section-title">
+      <span>✅ Tous mes films vus</span>
+      <span id="posterSyncStatus" style="font-size:0.75rem; color:var(--blue);"></span>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="searchWatched" placeholder="Rechercher un film vu..." oninput="renderMovies()">
+      <select id="sortWatched" onchange="renderMovies()">
+        <option value="date">Tri : Récent</option>
+        <option value="rating">Ma note (★)</option>
+        <option value="title">Titre (A-Z)</option>
+        <option value="year">Année</option>
+      </select>
+      <button class="btn btn-blue" onclick="fetchAllTMDB(true)">🖼️ Recharger affiches TMDB</button>
+    </div>
+
+    <div class="movie-grid" id="watchedGrid"></div>
+  </div>
+
+  <!-- WATCHLIST -->
+  <div id="tab-watchlist" class="tab-content">
+    <div class="toolbar">
+      <input type="text" id="searchWatchlist" placeholder="Rechercher dans la watchlist..." oninput="renderMovies()">
+      <select id="filterListSelect" onchange="renderMovies()">
+        <option value="all">Toutes les listes</option>
+      </select>
+      <select id="sortWatchlist" onchange="renderMovies()">
+        <option value="default">Tri : Ajout récent</option>
+        <option value="title">Titre (A-Z)</option>
+        <option value="year">Année de sortie</option>
+        <option value="tmdb">Note TMDB</option>
+        <option value="runtime">Durée</option>
+      </select>
+    </div>
+    <div class="movie-grid" id="watchlistGrid"></div>
+  </div>
+
+  <!-- ROULETTE -->
+  <div id="tab-roulette" class="tab-content">
+    <div class="roulette-layout">
+      <div class="wheel-box">
+        <div class="wheel-filters" id="wheelFilters">
+          <button class="filter-chip active" data-filter="all" onclick="setWheelFilter('all', this)">Tous</button>
+          <button class="filter-chip" data-filter="short" onclick="setWheelFilter('short', this)">⏱️ Moins de 2h</button>
+          <button class="filter-chip" data-filter="classic" onclick="setWheelFilter('classic', this)">🏛️ Avant 2000</button>
+          <button class="filter-chip" data-filter="toprated" onclick="setWheelFilter('toprated', this)">⭐ Note TMDB ≥ 8</button>
+        </div>
+
+        <div class="canvas-container">
+          <div class="pointer"></div>
+          <canvas id="wheelCanvas" width="440" height="440"></canvas>
+        </div>
+
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn btn-green" onclick="spinWheel()" style="font-size:1rem; padding:12px 24px;">🎲 Tourner la roue</button>
+          <button class="btn" id="soundToggle" onclick="toggleSound()">🔊 Son : ON</button>
+        </div>
+
+        <div id="winnerBanner" class="winner-banner">
+          <p style="color:var(--text-muted); font-size:0.85rem;">Film sélectionné pour ce soir :</p>
+          <h2 id="winnerTitle" style="color:var(--green); margin:6px 0;"></h2>
+          <div id="winnerActions" style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div class="wheel-list">
+        <div class="section-title">
+          <span>Films actifs (<span id="wheelActiveCount">0</span>)</span>
+          <button class="btn" style="padding:4px 10px; font-size:0.78rem; width:auto;" onclick="toggleAllWheel()">Tout cocher/décocher</button>
+        </div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <input type="text" id="quickAddInput" placeholder="Ajouter un film à voir..." style="flex:1;" onkeydown="if(event.key==='Enter') quickAddMovie()">
+          <button class="btn btn-green" style="width:auto;" onclick="quickAddMovie()">+</button>
+        </div>
+        <div id="wheelChecklist"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SWIPE SOIRÉE À 2 -->
+  <div id="tab-swipe" class="tab-content">
+    <div class="swipe-box">
+      <h2>🔥 Mode Soirée à 2</h2>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-top:4px;">Votez chacun sur la watchlist, puis envoyez vos matchs dans la roulette.</p>
+      <div id="swipeArea" style="margin-top:16px;">
+        <button class="btn btn-green" onclick="startSwipeSession()">Démarrer une session à 2</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATISTIQUES -->
+  <div id="tab-stats" class="tab-content">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-num" id="statWatched">0</div><div>Films vus</div></div>
+      <div class="stat-card"><div class="stat-num" id="statWatchlist">0</div><div>À voir</div></div>
+      <div class="stat-card"><div class="stat-num" id="statAvgRating">0</div><div>Note moyenne</div></div>
+      <div class="stat-card"><div class="stat-num" id="statHours">0h</div><div>Temps total vu</div></div>
+    </div>
+    <div class="panel">
+      <h3>Répartition des notes</h3>
+      <canvas id="ratingsChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- CONFIG -->
+  <div id="tab-config" class="tab-content">
+    <div class="panel">
+      <h3>1. Clé API TMDB (Affiches auto, Streaming FR & Bandes-annonces)</h3>
+      <div class="form-grid">
+        <input type="text" id="tmdbKeyInput" placeholder="Colle ta clé API TMDB v3 ici...">
+        <button class="btn btn-green" onclick="saveTMDBKey()">Enregistrer et charger les affiches</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>2. Importer / Exporter tes données Letterboxd</h3>
+      <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:10px;">Importe tes CSV Letterboxd (<code>watched.csv</code>, <code>ratings.csv</code>, <code>reviews.csv</code>, <code>watchlist.csv</code>) :</p>
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <input type="file" id="csvFilesInput" accept=".csv" multiple onchange="handleCSVImport(event)">
+        <button class="btn btn-blue" onclick="exportJSON()">⬇️ Exporter movies.json</button>
+        <button class="btn btn-danger" onclick="resetDefaultMovies()">Réinitialiser la liste</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>3. Connexion Admin Cloud (Supabase)</h3>
+      <div class="form-grid">
+        <input type="text" id="sbUrlInput" placeholder="URL du projet (https://xxx.supabase.co)">
+        <input type="text" id="sbAnonInput" placeholder="Clé anon public">
+        <input type="email" id="sbEmailInput" placeholder="Email Admin">
+        <input type="password" id="sbPassInput" placeholder="Mot de passe Admin">
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-green" onclick="loginSupabaseAdmin()">🔐 Connexion & Sync Cloud</button>
+        <button class="btn" onclick="pushToSupabase()">☁️ Envoyer ma base vers Supabase</button>
+      </div>
+      <p id="sbStatus" style="margin-top:10px; font-size:0.85rem; color:var(--text-muted);"></p>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODALE -->
+<div class="modal-backdrop" id="movieModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<canvas id="shareCardCanvas" width="1080" height="1920" style="display:none;"></canvas>
+
+<script>
+const DEFAULT_MOVIES = [
+  { id: "1", title: "Before Sunrise", year: 1995, status: "watched", rating: 4.5, inWheel: false, isTop4: true, lists: ["Classiques"] },
+  { id: "2", title: "1917", year: 2019, status: "watched", rating: 4.5, inWheel: false, isTop4: true, lists: [] },
+  { id: "3", title: "Spider-Man: Into the Spider-Verse", year: 2018, status: "watched", rating: 5, inWheel: false, isTop4: true, lists: [] },
+  { id: "4", title: "Blade Runner 2049", year: 2017, status: "watched", rating: 4.5, inWheel: false, isTop4: true, lists: [] },
+  { id: "5", title: "Whiplash", year: 2014, status: "watched", rating: 5, inWheel: false, isTop4: false, lists: [] },
+  { id: "6", title: "Once Upon a Time in Hollywood", year: 2019, status: "watched", rating: 4, inWheel: false, isTop4: false, lists: [] },
+  { id: "7", title: "Babylon", year: 2022, status: "watched", rating: 4, inWheel: false, isTop4: false, lists: [] },
+  { id: "8", title: "The Raid 2", year: 2014, status: "watchlist", inWheel: true, isTop4: false, lists: ["Action"] },
+  { id: "9", title: "Prisoners", year: 2013, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "10", title: "Dunkirk", year: 2017, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "11", title: "Project X", year: 2012, status: "watchlist", inWheel: true, isTop4: false, lists: ["Soirée potes"] },
+  { id: "12", title: "Killers of the Flower Moon", year: 2023, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "13", title: "The Pianist", year: 2002, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "14", title: "The Green Mile", year: 1999, status: "watchlist", inWheel: true, isTop4: false, lists: ["Classiques"] },
+  { id: "15", title: "The Hunt", year: 2012, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "16", title: "La Haine", year: 1995, status: "watchlist", inWheel: true, isTop4: false, lists: ["Classiques"] },
+  { id: "17", title: "The Godfather", year: 1972, status: "watchlist", inWheel: true, isTop4: false, lists: ["Classiques"] },
+  { id: "18", title: "Requiem for a Dream", year: 2000, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "19", title: "Eternal Sunshine of the Spotless Mind", year: 2004, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "20", title: "Good Will Hunting", year: 1997, status: "watchlist", inWheel: true, isTop4: false, lists: ["Classiques"] },
+  { id: "21", title: "Memories of Murder", year: 2003, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "22", title: "City of God", year: 2002, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "23", title: "Heat", year: 1995, status: "watchlist", inWheel: true, isTop4: false, lists: ["Classiques", "Action"] },
+  { id: "24", title: "Oldboy", year: 2003, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "25", title: "Call Me by Your Name", year: 2017, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "26", title: "Manchester by the Sea", year: 2016, status: "watchlist", inWheel: true, isTop4: false, lists: [] },
+  { id: "27", title: "Shutter Island", year: 2010, status: "watchlist", inWheel: true, isTop4: false, lists: [] }
+];
+
+let movies = JSON.parse(localStorage.getItem("johan_movies_v3")) || structuredClone(DEFAULT_MOVIES);
+let tmdbKey = localStorage.getItem("johan_tmdb_key") || "";
+let wheelFilter = "all";
+let currentAngle = 0;
+let isSpinning = false;
+let soundEnabled = true;
+let audioCtx = null;
+let supabaseClient = null;
+let chartInstance = null;
+let isHydratingPosters = false;
+
+window.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("tmdbKeyInput").value = tmdbKey;
+  loadSavedSupabaseConfig();
+  await tryLoadExternalJSON();
+  refreshAll();
+  if (tmdbKey) hydratePostersInBackground();
+});
+
+async function tryLoadExternalJSON() {
+  try {
+    const res = await fetch("./movies.json");
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data.length > 0 && !localStorage.getItem("johan_movies_v3")) {
+        movies = data;
+      }
+    }
+  } catch (e) {}
+}
+
+function saveMovies(syncCloud = true) {
+  localStorage.setItem("johan_movies_v3", JSON.stringify(movies));
+  updateCounts();
+  renderWheelChecklist();
+  drawWheel();
+  renderMovies();
+  renderStats();
+  if (syncCloud && supabaseClient) pushToSupabase(true);
+}
+
+function refreshAll() {
+  updateCounts();
+  renderWheelChecklist();
+  drawWheel();
+  renderMovies();
+  renderStats();
+}
+
+function switchTab(tabId, btn) {
+  document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
+  document.getElementById("tab-" + tabId).classList.add("active");
+  if (btn) btn.classList.add("active");
+  if (tabId === "stats") renderStats();
+  if (tabId === "roulette") drawWheel();
+}
+
+function updateCounts() {
+  document.getElementById("countWatchlist").textContent = movies.filter(m => m.status === "watchlist").length;
+  document.getElementById("countWatched").textContent = movies.filter(m => m.status === "watched").length;
+}
+
+// --- CHARGEMENT AUTOMATIQUE DES AFFICHES ---
+async function hydratePostersInBackground(forceAll = false) {
+  if (!tmdbKey || isHydratingPosters) return;
+  const targets = movies.filter(m => forceAll ? true : !m.poster);
+  if (targets.length === 0) return;
+
+  isHydratingPosters = true;
+  const statusEl = document.getElementById("posterSyncStatus");
+  let done = 0;
+
+  for (let i = 0; i < targets.length; i += 4) {
+    const batch = targets.slice(i, i + 4);
+    await Promise.all(batch.map(m => fetchBasicPoster(m)));
+    done += batch.length;
+    if (statusEl) statusEl.textContent = `Affiches : ${done}/${targets.length}`;
+    localStorage.setItem("johan_movies_v3", JSON.stringify(movies));
+    renderMovies();
+  }
+  if (statusEl) setTimeout(() => { statusEl.textContent = ""; }, 2500);
+  isHydratingPosters = false;
+}
+
+async function fetchBasicPoster(movie) {
+  try {
+    const url = `https://api.themoviedb.org/3/search/movie?api_key=${tmdbKey}&query=${encodeURIComponent(movie.title)}&language=fr-FR${movie.year ? `&year=${movie.year}` : ""}`;
+    const res = await (await fetch(url)).json();
+    let hit = res.results?.[0];
+    if (!hit && movie.year) {
+      const fallback = await (await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${tmdbKey}&query=${encodeURIComponent(movie.title)}&language=fr-FR`)).json();
+      hit = fallback.results?.[0];
+    }
+    if (hit) {
+      movie.tmdbId = hit.id;
+      movie.tmdbRating = Math.round((hit.vote_average || 0) * 10) / 10;
+      movie.overview = hit.overview || movie.overview;
+      if (hit.release_date) movie.year = parseInt(hit.release_date.slice(0, 4));
+      if (hit.poster_path) movie.poster = `https://image.tmdb.org/t/p/w342${hit.poster_path}`;
+    }
+  } catch (e) {}
+}
+
+async function fetchTMDBDetails(movie) {
+  if (!tmdbKey) return movie;
+  try {
+    if (!movie.tmdbId) await fetchBasicPoster(movie);
+    if (movie.tmdbId) {
+      const detUrl = `https://api.themoviedb.org/3/movie/${movie.tmdbId}?api_key=${tmdbKey}&language=fr-FR&append_to_response=credits,videos,watch/providers`;
+      const det = await (await fetch(detUrl)).json();
+      if (det.poster_path) movie.poster = `https://image.tmdb.org/t/p/w500${det.poster_path}`;
+      if (det.runtime) movie.runtime = det.runtime;
+      if (det.overview) movie.overview = det.overview;
+      const dir = det.credits?.crew?.find(c => c.job === "Director");
+      if (dir) movie.director = dir.name;
+      if (det.credits?.cast) movie.cast = det.credits.cast.slice(0, 4).map(c => c.name);
+      const frProviders = det["watch/providers"]?.results?.FR?.flatrate || [];
+      movie.providers = frProviders.map(p => p.provider_name);
+      const yt = (det.videos?.results || []).find(v => v.site === "YouTube" && v.type === "Trailer");
+      if (yt) movie.trailerKey = yt.key;
+    }
+  } catch (e) {}
+  return movie;
+}
+
+async function fetchAllTMDB(forceAll = false) {
+  if (!tmdbKey) {
+    alert("Ajoute d'abord ta clé API TMDB dans l'onglet ⚙️ Config.");
+    return;
+  }
+  await hydratePostersInBackground(forceAll);
+}
+
+// --- ROULETTE ---
+function getFilteredWheelMovies() {
+  return movies.filter(m => {
+    if (m.status !== "watchlist" || !m.inWheel) return false;
+    if (wheelFilter === "short") return m.runtime && m.runtime <= 120;
+    if (wheelFilter === "classic") return m.year && m.year < 2000;
+    if (wheelFilter === "toprated") return m.tmdbRating && m.tmdbRating >= 8;
+    return true;
+  });
+}
+
+function setWheelFilter(filter, btn) {
+  wheelFilter = filter;
+  document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+  btn.classList.add("active");
+  renderWheelChecklist();
+  drawWheel();
+}
+
+function renderWheelChecklist() {
+  const container = document.getElementById("wheelChecklist");
+  const wl = movies.filter(m => m.status === "watchlist");
+  document.getElementById("wheelActiveCount").textContent = getFilteredWheelMovies().length;
+
+  container.innerHTML = wl.map(m => `
+    <div class="wheel-item">
+      <label style="display:flex; align-items:center; gap:8px; cursor:pointer; flex:1;">
+        <input type="checkbox" ${m.inWheel ? "checked" : ""} onchange="toggleMovieWheel('${m.id}')">
+        <span>${m.title} ${m.year ? `<small style="color:var(--text-muted)">(${m.year})</small>` : ""}</span>
+      </label>
+      <button class="btn" style="padding:4px 8px; font-size:0.75rem; width:auto;" onclick="openMovieModal('${m.id}')">Infos</button>
+    </div>
+  `).join("");
+}
+
+function toggleMovieWheel(id) {
+  const m = movies.find(x => x.id === id);
+  if (m) { m.inWheel = !m.inWheel; saveMovies(); }
+}
+
+function toggleAllWheel() {
+  const wl = movies.filter(m => m.status === "watchlist");
+  const anyUnchecked = wl.some(m => !m.inWheel);
+  wl.forEach(m => m.inWheel = anyUnchecked);
+  saveMovies();
+}
+
+function quickAddMovie() {
+  const inp = document.getElementById("quickAddInput");
+  const title = inp.value.trim();
+  if (!title) return;
+  const newMovie = { id: "m_" + Date.now(), title, status: "watchlist", inWheel: true, isTop4: false, lists: [] };
+  movies.unshift(newMovie);
+  inp.value = "";
+  saveMovies();
+  if (tmdbKey) fetchBasicPoster(newMovie).then(() => saveMovies(false));
+}
+
+const WHEEL_COLORS = ["#00e054", "#ff8000", "#40bcf4", "#2c3440", "#00b844", "#e06d00", "#2998c9"];
+
+function drawWheel() {
+  const canvas = document.getElementById("wheelCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const list = getFilteredWheelMovies();
+  const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 10;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (list.length === 0) {
+    ctx.fillStyle = "#2c3440";
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Aucun film actif dans la roue", cx, cy);
+    return;
+  }
+
+  const arc = (Math.PI * 2) / list.length;
+  list.forEach((m, i) => {
+    const start = currentAngle + i * arc;
+    const end = start + arc;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, start, end);
+    ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+    ctx.fill(); ctx.strokeStyle = "#14181c"; ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(start + arc / 2);
+    ctx.textAlign = "right";
+    ctx.fillStyle = (i % WHEEL_COLORS.length === 3) ? "#fff" : "#000";
+    ctx.font = "bold 12px sans-serif";
+    const label = m.title.length > 20 ? m.title.slice(0, 18) + "…" : m.title;
+    ctx.fillText(label, r - 14, 4);
+    ctx.restore();
+  });
+
+  ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fillStyle = "#14181c"; ctx.fill();
+}
+
+function playTick() {
+  if (!soundEnabled) return;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = "triangle"; osc.frequency.setValueAtTime(520, audioCtx.currentTime);
+  gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + 0.04);
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById("soundToggle").textContent = soundEnabled ? "🔊 Son : ON" : "🔇 Son : OFF";
+}
+
+function spinWheel() {
+  const list = getFilteredWheelMovies();
+  if (isSpinning || list.length === 0) return;
+  isSpinning = true;
+  document.getElementById("winnerBanner").style.display = "none";
+
+  const spinDuration = 4000;
+  const startAngle = currentAngle;
+  const extraRotation = (Math.PI * 2) * (6 + Math.random() * 4);
+  const startTime = performance.now();
+  let lastSlice = -1;
+
+  function animate(now) {
+    const t = Math.min((now - startTime) / spinDuration, 1);
+    currentAngle = startAngle + extraRotation * (1 - Math.pow(1 - t, 4));
+    drawWheel();
+
+    const arc = (Math.PI * 2) / list.length;
+    const pointerAngle = (Math.PI * 1.5 - (currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const currentSlice = Math.floor(pointerAngle / arc) % list.length;
+    if (currentSlice !== lastSlice) { playTick(); lastSlice = currentSlice; }
+
+    if (t < 1) requestAnimationFrame(animate);
+    else { isSpinning = false; showWinner(list[currentSlice]); }
+  }
+  requestAnimationFrame(animate);
+}
+
+function showWinner(movie) {
+  if (typeof confetti === "function") confetti({ particleCount: 80, spread: 65, origin: { y: 0.6 } });
+  const banner = document.getElementById("winnerBanner");
+  document.getElementById("winnerTitle").textContent = `${movie.title} ${movie.year ? `(${movie.year})` : ""}`;
+  document.getElementById("winnerActions").innerHTML = `
+    <button class="btn btn-blue" onclick="openMovieModal('${movie.id}')">🎬 Fiche & Streaming</button>
+    <button class="btn btn-green" onclick="markAsWatched('${movie.id}')">✅ Marquer comme vu</button>
+    <button class="btn" onclick="generateShareCard('${movie.id}')">📸 Story PNG</button>
+  `;
+  banner.style.display = "block";
+}
+
+// --- RENDER ---
+function renderMovies() {
+  const top4 = movies.filter(m => m.isTop4).slice(0, 4);
+  document.getElementById("top4Grid").innerHTML = [0, 1, 2, 3].map(i => {
+    const m = top4[i];
+    if (!m) return `<div class="movie-card" style="opacity:0.4; justify-content:center; align-items:center; min-height:200px;"><span style="color:var(--text-muted); font-size:0.8rem;">Top 4 libre</span></div>`;
+    return buildCardHTML(m);
+  }).join("");
+
+  const qV = document.getElementById("searchWatched").value.toLowerCase();
+  const sV = document.getElementById("sortWatched").value;
+  let wd = movies.filter(m => m.status === "watched" && m.title.toLowerCase().includes(qV));
+  wd = sortMovieArray(wd, sV);
+  document.getElementById("watchedGrid").innerHTML = wd.map(buildCardHTML).join("");
+
+  const qW = document.getElementById("searchWatchlist").value.toLowerCase();
+  const sW = document.getElementById("sortWatchlist").value;
+  const listFilter = document.getElementById("filterListSelect").value;
+  updateListDropdown();
+
+  let wl = movies.filter(m => m.status === "watchlist" && m.title.toLowerCase().includes(qW));
+  if (listFilter !== "all") wl = wl.filter(m => (m.lists || []).includes(listFilter));
+  wl = sortMovieArray(wl, sW);
+  document.getElementById("watchlistGrid").innerHTML = wl.map(buildCardHTML).join("");
+}
+
+function sortMovieArray(arr, mode) {
+  return [...arr].sort((a, b) => {
+    if (mode === "title") return a.title.localeCompare(b.title);
+    if (mode === "year") return (b.year || 0) - (a.year || 0);
+    if (mode === "tmdb") return (b.tmdbRating || 0) - (a.tmdbRating || 0);
+    if (mode === "runtime") return (a.runtime || 999) - (b.runtime || 999);
+    if (mode === "rating") return (b.rating || 0) - (a.rating || 0);
+    if (mode === "date") return (b.watchedDate || "").localeCompare(a.watchedDate || "");
+    return 0;
+  });
+}
+
+function updateListDropdown() {
+  const sel = document.getElementById("filterListSelect");
+  const current = sel.value;
+  const allLists = new Set();
+  movies.forEach(m => (m.lists || []).forEach(l => allLists.add(l)));
+  sel.innerHTML = `<option value="all">Toutes les listes</option>` +
+    [...allLists].map(l => `<option value="${l}" ${l === current ? "selected" : ""}>📁 ${l}</option>`).join("");
+}
+
+function formatStars(r) {
+  if (!r) return "";
+  return "★".repeat(Math.floor(r)) + (r % 1 >= 0.5 ? "½" : "");
+}
+
+function buildCardHTML(m) {
+  return `
+    <div class="movie-card" onclick="openMovieModal('${m.id}')">
+      <div class="poster-wrap">
+        ${m.isTop4 ? `<span class="badge-top4">TOP 4</span>` : ""}
+        ${m.tmdbRating ? `<span class="badge-tmdb">★ ${m.tmdbRating}</span>` : ""}
+        ${m.poster ? `<img src="${m.poster}" alt="${m.title}" loading="lazy">` : `<div class="poster-placeholder">${m.title}</div>`}
+      </div>
+      <div class="card-info">
+        <div class="card-title">${m.title}</div>
+        <div class="card-meta">
+          <span>${m.year || "—"}</span>
+          <span class="stars">${formatStars(m.rating)}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// --- MODALE ---
+async function openMovieModal(id) {
+  let m = movies.find(x => x.id === id);
+  if (!m) return;
+  if (tmdbKey && (!m.providers || !m.director)) {
+    m = await fetchTMDBDetails(m);
+    saveMovies();
+  }
+
+  const providersHTML = (m.providers && m.providers.length)
+    ? m.providers.map(p => `<span class="provider-pill">📺 ${p}</span>`).join("")
+    : `<span style="color:var(--text-muted); font-size:0.82rem;">Aucune plateforme SVOD FR détectée</span>`;
+
+  document.getElementById("modalBody").innerHTML = `
+    <div class="modal-grid">
+      <div>
+        ${m.poster ? `<img class="modal-poster" src="${m.poster}">` : `<div class="poster-wrap" style="border-radius:8px;"><div class="poster-placeholder">${m.title}</div></div>`}
+        <button class="btn" style="margin-top:10px;" onclick="generateShareCard('${m.id}')">📸 Partager en Story</button>
+      </div>
+      <div>
+        <h2>${m.title} <span style="color:var(--text-muted); font-weight:400;">(${m.year || "?"})</span></h2>
+        <p style="color:var(--text-muted); font-size:0.88rem; margin:6px 0;">
+          ${m.director ? `Réal. <strong>${m.director}</strong> • ` : ""}
+          ${m.runtime ? `${m.runtime} min • ` : ""}
+          ${m.tmdbRating ? `TMDB : ★ ${m.tmdbRating}/10` : ""}
+        </p>
+        ${m.cast ? `<p style="color:var(--text-muted); font-size:0.82rem; margin-bottom:10px;">Avec : ${m.cast.join(", ")}</p>` : ""}
+        <p style="font-size:0.9rem; line-height:1.45; margin-bottom:12px;">${m.overview || "Aucun synopsis disponible."}</p>
+
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.82rem; color:var(--text-muted);">Streaming en France :</strong><br>
+          ${providersHTML}
+        </div>
+
+        <div style="background:#101418; padding:12px; border-radius:8px; border:1px solid var(--border); margin-bottom:12px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+            <select id="modalStatus">
+              <option value="watched" ${m.status === "watched" ? "selected" : ""}>✅ Déjà vu</option>
+              <option value="watchlist" ${m.status === "watchlist" ? "selected" : ""}>🎞️ Dans ma Watchlist</option>
+            </select>
+            <select id="modalRating">
+              <option value="0">Sans note</option>
+              ${[0.5,1,1.5,2,2.5,3,3.5,4,4.5,5].map(v => `<option value="${v}" ${m.rating == v ? "selected" : ""}>${v} ★</option>`).join("")}
+            </select>
+            <label style="font-size:0.85rem; display:flex; align-items:center; gap:4px;">
+              <input type="checkbox" id="modalTop4" ${m.isTop4 ? "checked" : ""}> Top 4
+            </label>
+          </div>
+          <input type="text" id="modalLists" value="${(m.lists || []).join(", ")}" placeholder="Listes (ex: Classiques, Action)" style="width:100%; margin-bottom:8px;">
+          <textarea id="modalReview" rows="2" placeholder="Ta critique personnelle..." style="width:100%;">${m.review || ""}</textarea>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+            <button class="btn btn-green" onclick="saveModalChanges('${m.id}')">Enregistrer</button>
+            <button class="btn btn-danger" onclick="deleteMovie('${m.id}')">Supprimer</button>
+          </div>
+        </div>
+
+        ${m.trailerKey ? `<iframe class="trailer-frame" src="https://www.youtube.com/embed/${m.trailerKey}" allowfullscreen></iframe>` : ""}
+      </div>
+    </div>
+  `;
+  document.getElementById("movieModal").classList.add("open");
+}
+
+function closeModal() { document.getElementById("movieModal").classList.remove("open"); }
+
+function saveModalChanges(id) {
+  const m = movies.find(x => x.id === id);
+  if (!m) return;
+  m.status = document.getElementById("modalStatus").value;
+  m.rating = parseFloat(document.getElementById("modalRating").value) || 0;
+  m.isTop4 = document.getElementById("modalTop4").checked;
+  m.lists = document.getElementById("modalLists").value.split(",").map(s => s.trim()).filter(Boolean);
+  m.review = document.getElementById("modalReview").value.trim();
+  if (m.status === "watched" && !m.watchedDate) m.watchedDate = new Date().toISOString().slice(0, 10);
+  saveMovies();
+  closeModal();
+}
+
+function markAsWatched(id) {
+  const m = movies.find(x => x.id === id);
+  if (m) { m.status = "watched"; m.watchedDate = new Date().toISOString().slice(0, 10); saveMovies(); openMovieModal(id); }
+}
+
+function deleteMovie(id) {
+  movies = movies.filter(x => x.id !== id);
+  saveMovies();
+  closeModal();
+}
+
+// --- SWIPE ---
+let swipePool = [], swipeIdx = 0, swipeUser = 1, user1Likes = new Set(), user2Likes = new Set();
+
+function startSwipeSession() {
+  swipePool = movies.filter(m => m.status === "watchlist");
+  swipeIdx = 0; swipeUser = 1; user1Likes.clear(); user2Likes.clear();
+  renderSwipeCard();
+}
+
+function renderSwipeCard() {
+  const area = document.getElementById("swipeArea");
+  if (swipeIdx >= swipePool.length) {
+    if (swipeUser === 1) {
+      swipeUser = 2; swipeIdx = 0;
+      area.innerHTML = `<h3>Au tour de la Personne 2 !</h3><button class="btn btn-green" style="margin-top:12px;" onclick="renderSwipeCard()">C'est parti</button>`;
+      return;
+    }
+    const matches = swipePool.filter(m => user1Likes.has(m.id) && user2Likes.has(m.id));
+    area.innerHTML = matches.length === 0
+      ? `<p>Aucun match en commun 😅</p><button class="btn btn-green" style="margin-top:10px;" onclick="startSwipeSession()">Rejouer</button>`
+      : `<h3 style="color:var(--green);">🎉 ${matches.length} Match(s) !</h3><ul style="list-style:none; margin:12px 0;">${matches.map(m => `<li>• ${m.title}</li>`).join("")}</ul><button class="btn btn-green" onclick="applyMatchesToWheel([${matches.map(m => `'${m.id}'`).join(",")}])">🎡 Envoyer dans la roue</button>`;
+    return;
+  }
+  const m = swipePool[swipeIdx];
+  area.innerHTML = `
+    <span style="background:var(--blue); color:#000; padding:3px 10px; border-radius:12px; font-weight:700; font-size:0.8rem;">Personne ${swipeUser} (${swipeIdx + 1}/${swipePool.length})</span>
+    <div class="swipe-card">
+      ${m.poster ? `<img src="${m.poster}">` : ""}
+      <h3>${m.title}</h3>
+      <p style="color:var(--text-muted); font-size:0.85rem;">${m.year || ""}</p>
+    </div>
+    <div class="swipe-actions">
+      <button class="btn btn-danger" onclick="voteSwipe(false)">❌ Passer</button>
+      <button class="btn btn-green" onclick="voteSwipe(true)">💚 Chaud</button>
+    </div>
+  `;
+}
+
+function voteSwipe(liked) {
+  const m = swipePool[swipeIdx];
+  if (liked) (swipeUser === 1 ? user1Likes : user2Likes).add(m.id);
+  swipeIdx++;
+  renderSwipeCard();
+}
+
+function applyMatchesToWheel(ids) {
+  movies.forEach(m => { if (m.status === "watchlist") m.inWheel = ids.includes(m.id); });
+  saveMovies();
+  switchTab("roulette", document.querySelector('[data-tab="roulette"]'));
+}
+
+function generateShareCard(id) {
+  const m = movies.find(x => x.id === id);
+  if (!m) return;
+  const c = document.getElementById("shareCardCanvas");
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#14181c"; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#00e054"; ctx.font = "bold 46px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("JOHAN'S CINEMA • @Johan_byr", c.width / 2, 180);
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 64px sans-serif";
+  ctx.fillText(m.title, c.width / 2, 860);
+  ctx.fillStyle = "#9ab"; ctx.font = "40px sans-serif";
+  ctx.fillText(`${m.year || ""} ${m.director ? "• " + m.director : ""}`, c.width / 2, 940);
+  if (m.rating) {
+    ctx.fillStyle = "#00e054"; ctx.font = "bold 70px sans-serif";
+    ctx.fillText(formatStars(m.rating), c.width / 2, 1060);
+  }
+  const a = document.createElement("a");
+  a.download = `${m.title.toLowerCase().replace(/\s+/g, "-")}-story.png`;
+  a.href = c.toDataURL("image/png");
+  a.click();
+}
+
+function renderStats() {
+  const watched = movies.filter(m => m.status === "watched");
+  const watchlist = movies.filter(m => m.status === "watchlist");
+  const rated = watched.filter(m => m.rating > 0);
+  const avg = rated.length ? (rated.reduce((s, m) => s + m.rating, 0) / rated.length).toFixed(1) : "—";
+  const mins = watched.reduce((s, m) => s + (m.runtime || 115), 0);
+
+  document.getElementById("statWatched").textContent = watched.length;
+  document.getElementById("statWatchlist").textContent = watchlist.length;
+  document.getElementById("statAvgRating").textContent = avg;
+  document.getElementById("statHours").textContent = Math.round(mins / 60) + "h";
+
+  const buckets = [1, 2, 3, 4, 5].map(star => watched.filter(m => Math.round(m.rating) === star).length);
+  const ctx = document.getElementById("ratingsChart");
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: "bar",
+    data: { labels: ["1 ★", "2 ★", "3 ★", "4 ★", "5 ★"], datasets: [{ label: "Films", data: buckets, backgroundColor: "#00e054" }] },
+    options: { plugins: { legend: { display: false } } }
+  });
+}
+
+function saveTMDBKey() {
+  tmdbKey = document.getElementById("tmdbKeyInput").value.trim();
+  localStorage.setItem("johan_tmdb_key", tmdbKey);
+  alert("Clé TMDB enregistrée ! Chargement des affiches...");
+  hydratePostersInBackground(false);
+}
+
+function handleCSVImport(e) {
+  [...e.target.files].forEach(file => {
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (res) => {
+        const isWatched = /watched|ratings|reviews|diary/i.test(file.name);
+        res.data.forEach(row => {
+          const title = row.Name || row.Title;
+          if (!title) return;
+          let existing = movies.find(m => m.title.toLowerCase() === title.toLowerCase());
+          if (!existing) {
+            existing = { id: "csv_" + Math.random().toString(36).slice(2), title, year: parseInt(row.Year) || null, status: isWatched ? "watched" : "watchlist", inWheel: !isWatched, isTop4: false, lists: [] };
+            movies.push(existing);
+          }
+          if (isWatched) existing.status = "watched";
+          if (row.Rating) existing.rating = parseFloat(row.Rating);
+          if (row.Review) existing.review = row.Review;
+          if (row["Watched Date"]) existing.watchedDate = row["Watched Date"];
+        });
+        saveMovies();
+        if (tmdbKey) hydratePostersInBackground(false);
+      }
+    });
+  });
+}
+
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(movies, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "movies.json";
+  a.click();
+}
+
+function resetDefaultMovies() {
+  if (confirm("Réinitialiser la liste par défaut ?")) {
+    movies = structuredClone(DEFAULT_MOVIES);
+    saveMovies();
+  }
+}
+
+function loadSavedSupabaseConfig() {
+  const url = localStorage.getItem("sb_url") || "";
+  const anon = localStorage.getItem("sb_anon") || "";
+  document.getElementById("sbUrlInput").value = url;
+  document.getElementById("sbAnonInput").value = anon;
+  if (url && anon && window.supabase) {
+    supabaseClient = window.supabase.createClient(url, anon);
+    pullFromSupabase();
+  }
+}
+
+async function pullFromSupabase() {
+  if (!supabaseClient) return;
+  const { data } = await supabaseClient.from("cinema_store").select("payload").eq("id", "main").single();
+  if (data && Array.isArray(data.payload)) {
+    movies = data.payload;
+    localStorage.setItem("johan_movies_v3", JSON.stringify(movies));
+    refreshAll();
+    if (tmdbKey) hydratePostersInBackground(false);
+  }
+}
+
+async function loginSupabaseAdmin() {
+  const url = document.getElementById("sbUrlInput").value.trim();
+  const anon = document.getElementById("sbAnonInput").value.trim();
+  const email = document.getElementById("sbEmailInput").value.trim();
+  const password = document.getElementById("sbPassInput").value;
+  const statusEl = document.getElementById("sbStatus");
+  if (!url || !anon || !email || !password) { statusEl.textContent = "Remplis tous les champs."; return; }
+  localStorage.setItem("sb_url", url);
+  localStorage.setItem("sb_anon", anon);
+  supabaseClient = window.supabase.createClient(url, anon);
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  statusEl.style.color = error ? "var(--danger)" : "var(--green)";
+  statusEl.textContent = error ? "Erreur : " + error.message : "Connecté en Admin !";
+  if (!error) await pushToSupabase(true);
+}
+
+async function pushToSupabase(silent = false) {
+  if (!supabaseClient) return;
+  const { error } = await supabaseClient.from("cinema_store").upsert({ id: "main", payload: movies, updated_at: new Date().toISOString() });
+  if (!silent) alert(error ? "Erreur : " + error.message : "Synchronisé avec Supabase !");
+}
+</script>
+</body>
+</html>
